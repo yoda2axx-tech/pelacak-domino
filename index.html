@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pelacak Domino — Double-6 (28 Kartu)</title>
+<style>
+  :root { --hijau:#14532d; --hijau2:#166534; --krem:#fefce8; --kertas:#ffffff; --teks:#1f2937; --abu:#6b7280; --garis:#d1d5db; --kuning:#facc15; --merah:#dc2626; --biru:#2563eb; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; background:var(--krem); color:var(--teks); padding:12px; max-width:720px; margin:0 auto; }
+  h1 { font-size:22px; color:var(--hijau); text-align:center; }
+  .sub { text-align:center; color:var(--abu); font-size:13px; margin:2px 0 14px; }
+  section { background:var(--kertas); border:1px solid var(--garis); border-radius:12px; padding:14px; margin-bottom:12px; }
+  h2 { font-size:15px; color:var(--hijau); margin-bottom:10px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  button { font-size:14px; padding:8px 14px; border-radius:8px; border:1px solid var(--garis); background:#f3f4f6; cursor:pointer; }
+  button.aktif { background:var(--hijau2); color:#fff; border-color:var(--hijau2); }
+  button.utama { background:var(--hijau2); color:#fff; border-color:var(--hijau2); font-weight:bold; }
+  button.bahaya { background:#fef2f2; color:var(--merah); border-color:#fecaca; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  select { font-size:16px; padding:6px 8px; border-radius:8px; border:1px solid var(--garis); }
+  .label { font-size:13px; color:var(--abu); }
+  .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:8px; }
+  @media (max-width:480px){ .grid { grid-template-columns:repeat(4,1fr); } }
+  .tile { background:#fff; border:2px solid var(--garis); border-radius:10px; padding:6px 2px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:0; }
+  .tile .half { width:34px; height:34px; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); }
+  .tile .half + .half { border-top:2px solid var(--teks); margin-top:2px; padding-top:2px; }
+  .pip { width:8px; height:8px; border-radius:50%; background:var(--teks); place-self:center; visibility:hidden; }
+  .pip.on { visibility:visible; }
+  .tile.mine { border-color:var(--biru); background:#eff6ff; }
+  .tile.played { border-color:var(--abu); background:#f3f4f6; opacity:.55; }
+  .tile.playable { border-color:var(--kuning); box-shadow:0 0 0 2px var(--kuning); }
+  .tile.recommended { border-color:var(--hijau2); box-shadow:0 0 0 3px var(--hijau2); }
+  .tile .tag { font-size:10px; color:var(--abu); margin-top:3px; }
+  .mode-saya { color:var(--biru); font-weight:bold; }
+  .mode-keluar { color:var(--abu); font-weight:bold; }
+  .rekom { background:#f0fdf4; border:2px solid var(--hijau2); border-radius:10px; padding:12px; }
+  .rekom .nama { font-size:17px; font-weight:bold; color:var(--hijau); }
+  .rekom ul { margin:8px 0 8px 18px; font-size:14px; line-height:1.5; }
+  .alt { border:1px solid var(--garis); border-radius:10px; padding:10px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .alt .info { font-size:13px; }
+  .alt .info b { font-size:14px; }
+  .kosong { color:var(--abu); font-size:14px; }
+  table.hitung { width:100%; border-collapse:collapse; font-size:14px; }
+  table.hitung th, table.hitung td { border-bottom:1px solid var(--garis); padding:6px 4px; text-align:center; }
+  table.hitung th { color:var(--abu); font-weight:normal; font-size:12px; }
+  .angka-besar { font-size:22px; font-weight:bold; color:var(--hijau); }
+  .peringatan { color:var(--merah); font-size:13px; margin-top:6px; }
+  .ujung-pilih { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .ujung-pilih label { font-size:14px; }
+  .mini { font-size:12px; color:var(--abu); margin-top:8px; line-height:1.5; }
+</style>
+</head>
+<body>
+<h1>🁢 Pelacak Domino</h1>
+<p class="sub">Set double-6 · 28 kartu · Bahasa Indonesia</p>
+
+<section>
+  <h2>1 · Pengaturan Permainan</h2>
+  <div class="row">
+    <span class="label">Jumlah pemain:</span>
+    <button data-pemain="2">2 pemain</button>
+    <button data-pemain="3">3 pemain</button>
+    <button data-pemain="4">4 pemain</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button id="btn-urungkan">↩ Urungkan</button>
+    <button id="btn-ronde" class="bahaya">🔄 Ronde Baru</button>
+  </div>
+  <p class="mini" id="info-pemain"></p>
+</section>
+
+<section>
+  <h2>2 · Ujung Papan yang Terbuka</h2>
+  <div class="ujung-pilih">
+    <label>Ujung kiri:
+      <select id="ujung-kiri"></select>
+    </label>
+    <label>Ujung kanan:
+      <select id="ujung-kanan"></select>
+    </label>
+  </div>
+  <p class="mini">Atur kedua ujung sesuai papan di meja. Kalau ronde baru dimulai dan papan masih kosong, biarkan keduanya “—”.</p>
+</section>
+
+<section>
+  <h2>3 · Rekomendasi Giliranmu</h2>
+  <div id="rekomendasi"></div>
+</section>
+
+<section>
+  <h2>4 · Tandai Kartumu</h2>
+  <div class="row" style="margin-bottom:10px">
+    <span class="label">Ketuk kartu untuk menandai sebagai:</span>
+    <button id="mode-saya" class="aktif">🖐 Kartu Saya</button>
+    <button id="mode-keluar">✅ Sudah Keluar</button>
+  </div>
+  <div class="grid" id="grid-kartu"></div>
+  <p class="mini">Kartu saya: <b id="hitung-saya">0</b> / 7 &nbsp;·&nbsp; Sudah keluar: <b id="hitung-keluar">0</b> &nbsp;·&nbsp; Ketuk kartu yang sudah ditandai untuk membatalkan tandanya.</p>
+  <p class="peringatan" id="peringatan"></p>
+</section>
+
+<section>
+  <h2>5 · Hitungan Kartu</h2>
+  <div class="row" style="margin-bottom:10px">
+    <div>Belum diketahui:<br><span class="angka-besar" id="hitung-takdikenal">28</span> kartu</div>
+    <div style="margin-left:16px">Sisa belum dibagikan (awal ronde):<br><span class="angka-besar" id="hitung-sisa">14</span> kartu</div>
+  </div>
+  <p class="mini">“Belum diketahui” = kartu yang tidak ada di tanganmu dan belum keluar — artinya masih di tangan lawan atau di tumpukan sisa.</p>
+  <table class="hitung">
+    <thead><tr><th>Angka</th><th>Di tanganmu</th><th>Sudah keluar</th><th>Sisa belum diketahui</th></tr></thead>
+    <tbody id="tabel-hitung"></tbody>
+  </table>
+</section>
+
+<script>
+"use strict";
+// ---------- Data ----------
+const TILES = [];
+for (let a = 0; a <= 6; a++) for (let b = a; b <= 6; b++) TILES.push({ a, b, id: a + "-" + b });
+const PIPS = { 0: [], 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const KUNCI = "pelacak-domino-v1";
+
+let state = load() || freshState();
+let mode = "mine"; // 'mine' | 'played'
+let history = [];
+
+function freshState() {
+  return { players: 2, ends: { left: null, right: null }, status: Object.fromEntries(TILES.map(t => [t.id, "unknown"])) };
+}
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KUNCI)); if (s && s.status) return s; } catch (e) {}
+  return null;
+}
+function save() { localStorage.setItem(KUNCI, JSON.stringify(state)); }
+function snapshot() { history.push(JSON.stringify(state)); if (history.length > 60) history.shift(); }
+
+// ---------- Helpers ----------
+const $ = id => document.getElementById(id);
+const tileById = id => TILES.find(t => t.id === id);
+function myTiles() { return TILES.filter(t => state.status[t.id] === "mine"); }
+function playedTiles() { return TILES.filter(t => state.status[t.id] === "played"); }
+function unknownTiles() { return TILES.filter(t => state.status[t.id] === "unknown"); }
+function countNumber(n) {
+  let mine = 0, played = 0, unknown = 0;
+  TILES.forEach(t => { if (t.a === n || t.b === n) { if (state.status[t.id] === "mine") mine++; else if (state.status[t.id] === "played") played++; else unknown++; } });
+  return { mine, played, unknown };
+}
+function endsOpen() { return state.ends.left !== null || state.ends.right !== null; }
+function playableTiles() {
+  const mine = myTiles();
+  if (!endsOpen()) return mine.slice();
+  const L = state.ends.left, R = state.ends.right;
+  return mine.filter(t => (L !== null && (t.a === L || t.b === L)) || (R !== null && (t.a === R || t.b === R)));
+}
+function otherSide(t, end) { return t.a === end ? t.b : t.a; }
+
+// ---------- Rekomendasi ----------
+function evaluate(t) {
+  const L = state.ends.left, R = state.ends.right;
+  const options = [];
+  if (!endsOpen()) {
+    options.push({ newLeft: t.a, newRight: t.b });
+  } else {
+    if (L !== null && (t.a === L || t.b === L)) options.push({ newLeft: otherSide(t, L), newRight: R });
+    if (R !== null && (t.a === R || t.b === R)) options.push({ newLeft: L, newRight: otherSide(t, R) });
+    if (L === null && R !== null) options.push({ newLeft: otherSide(t, R), newRight: R });
+    if (R === null && L !== null) options.push({ newLeft: L, newRight: otherSide(t, L) });
+  }
+  let best = null;
+  for (const opt of options) {
+    const rest = myTiles().filter(x => x.id !== t.id);
+    const follow = rest.filter(x => (opt.newLeft !== null && (x.a === opt.newLeft || x.b === opt.newLeft)) || (opt.newRight !== null && (x.a === opt.newRight || x.b === opt.newRight))).length;
+    const unkL = opt.newLeft === null ? 0 : countNumber(opt.newLeft).unknown;
+    const unkR = opt.newRight === null ? 0 : countNumber(opt.newRight).unknown;
+    const pip = t.a + t.b, dbl = t.a === t.b;
+    const score = pip + (dbl ? 6 : 0) + follow * 4 - (unkL + unkR) * 0.75;
+    const cand = { tile: t, opt, score, pip, dbl, follow, unkL, unkR };
+    if (!best || cand.score > best.score) best = cand;
+  }
+  return best;
+}
+function reasonLines(ev) {
+  const lines = [];
+  const t = ev.tile;
+  if (ev.dbl) lines.push("Balak " + t.a + "-" + t.b + " — balak sebaiknya dikeluarkan lebih awal sebelum terkunci di tangan.");
+  if (ev.pip >= 9) lines.push("Kartu berat (total " + ev.pip + ") — buang kartu besar supaya sisa poin di tanganmu kecil.");
+  else if (ev.pip >= 6) lines.push("Total " + ev.pip + " — cukup berat, bagus untuk dibuang sekarang.");
+  if (ev.follow > 0) lines.push("Setelah kartu ini dimainkan, kamu masih punya " + ev.follow + " kartu sambungan untuk ujung papan yang baru.");
+  else lines.push("Hati-hati: setelah kartu ini dimainkan, kamu tidak punya kartu sambungan untuk ujung papan yang baru.");
+  [ ["kiri", ev.opt.newLeft, ev.unkL], ["kanan", ev.opt.newRight, ev.unkR] ].forEach(([nama, angka, unk]) => {
+    if (angka === null) return;
+    if (unk === 0) lines.push("Ujung " + nama + " (" + angka + ") sudah terkunci — semua kartu angka " + angka + " sudah diketahui, jadi tidak ada yang bisa menyambung di sana.");
+    else lines.push("Ujung " + nama + " (" + angka + "): masih ada " + unk + " kartu angka " + angka + " yang belum diketahui — mungkin dipegang lawan atau masih di tumpukan sisa.");
+  });
+  return lines;
+}
+
+// ---------- Render ----------
+function pipHTML(n) {
+  let cells = "";
+  for (let i = 0; i < 9; i++) cells += '<span class="pip' + (PIPS[n].includes(i) ? " on" : "") + '"></span>';
+  return '<div class="half">' + cells + '</div>';
+}
+function tileHTML(t) {
+  return pipHTML(t.a) + pipHTML(t.b) + '<span class="tag">' + t.a + "-" + t.b + "</span>";
+}
+function render() {
+  // pemain
+  document.querySelectorAll("[data-pemain]").forEach(b => b.classList.toggle("aktif", +b.dataset.pemain === state.players));
+  const boneyard = 28 - 7 * state.players;
+  $("info-pemain").textContent = "Setiap pemain memegang 7 kartu. Sisa yang belum dibagikan di awal ronde: " + boneyard + " kartu (" + state.players + " pemain).";
+  $("hitung-sisa").textContent = boneyard;
+  // ujung
+  fillEndSelect("ujung-kiri", state.ends.left);
+  fillEndSelect("ujung-kanan", state.ends.right);
+  // grid
+  const playable = playableTiles().map(t => t.id);
+  const evals = playable.map(id => evaluate(tileById(id))).sort((x, y) => y.score - x.score);
+  const bestId = evals.length ? evals[0].tile.id : null;
+  const grid = $("grid-kartu");
+  grid.innerHTML = "";
+  TILES.forEach(t => {
+    const st = state.status[t.id];
+    const d = document.createElement("div");
+    d.className = "tile" + (st === "mine" ? " mine" : st === "played" ? " played" : "") + (playable.includes(t.id) ? " playable" : "") + (t.id === bestId ? " recommended" : "");
+    d.innerHTML = tileHTML(t);
+    d.title = t.a + "-" + t.b + (st === "mine" ? " (kartu saya)" : st === "played" ? " (sudah keluar)" : "");
+    d.onclick = () => onTileTap(t.id);
+    grid.appendChild(d);
+  });
+  $("hitung-saya").textContent = myTiles().length;
+  $("hitung-keluar").textContent = playedTiles().length;
+  // hitungan
+  $("hitung-takdikenal").textContent = unknownTiles().length;
+  let rows = "";
+  for (let n = 0; n <= 6; n++) {
+    const c = countNumber(n);
+    rows += "<tr><td><b>" + n + "</b></td><td>" + c.mine + "</td><td>" + c.played + "</td><td><b>" + c.unknown + "</b> / 7</td></tr>";
+  }
+  $("tabel-hitung").innerHTML = rows;
+  // rekomendasi
+  renderRekom(evals);
+  save();
+}
+function fillEndSelect(id, val) {
+  const sel = $(id);
+  if (sel.options.length === 0) {
+    sel.innerHTML = '<option value="">—</option>' + [0,1,2,3,4,5,6].map(n => '<option value="' + n + '">' + n + "</option>").join("");
+  }
+  sel.value = val === null ? "" : String(val);
+}
+function renderRekom(evals) {
+  const box = $("rekomendasi");
+  if (myTiles().length === 0) { box.innerHTML = '<p class="kosong">Tandai dulu kartu yang kamu pegang di bagian 4.</p>'; return; }
+  if (evals.length === 0) {
+    box.innerHTML = '<p class="kosong">Kamu tidak punya kartu yang cocok dengan ujung papan (' + (state.ends.left ?? "—") + " dan " + (state.ends.right ?? "—") + "). Giliranmu lewat — perhatikan angka ujung yang paling banyak belum diketahui lawan.</p>";
+    return;
+  }
+  const best = evals[0];
+  let html = '<div class="rekom"><div class="nama">▶ Mainkan ' + best.tile.a + "-" + best.tile.b + "</div><ul>" +
+    reasonLines(best).map(l => "<li>" + l + "</li>").join("") + "</ul>" +
+    '<button class="utama" onclick="playTile(\'' + best.tile.id + "',true)\">Mainkan kartu ini</button></div>";
+  if (evals.length > 1) {
+    html += '<p class="mini" style="margin-top:10px">Alternatif lain:</p>';
+    evals.slice(1, 4).forEach(ev => {
+      html += '<div class="alt"><div class="info"><b>' + ev.tile.a + "-" + ev.tile.b + "</b> — total " + ev.pip + (ev.dbl ? ", balak" : "") + ", " + ev.follow + " sambungan tersisa setelah dimainkan.</div>" +
+        '<button onclick="playTile(\'' + ev.tile.id + "',true)\">Mainkan</button></div>";
+    });
+  }
+  box.innerHTML = html;
+}
+
+// ---------- Aksi ----------
+function onTileTap(id) {
+  const cur = state.status[id];
+  snapshot();
+  if (mode === "mine") {
+    if (cur === "mine") { state.status[id] = "unknown"; $("peringatan").textContent = ""; }
+    else if (cur === "played") { state.status[id] = "mine"; $("peringatan").textContent = ""; }
+    else {
+      if (myTiles().length >= 7) { history.pop(); $("peringatan").textContent = "Kamu hanya memegang 7 kartu. Batalkan tanda kartu lain dulu."; return; }
+      state.status[id] = "mine"; $("peringatan").textContent = "";
+    }
+  } else {
+    if (cur === "played") { state.status[id] = "unknown"; $("peringatan").textContent = ""; }
+    else if (cur === "mine") { state.status[id] = "played"; $("peringatan").textContent = ""; }
+    else { state.status[id] = "played"; $("peringatan").textContent = ""; }
+  }
+  render();
+}
+function playTile(id, askSide) {
+  const t = tileById(id);
+  const ev = evaluate(t);
+  if (!ev) return;
+  const L = state.ends.left, R = state.ends.right;
+  const hitsL = L !== null && (t.a === L || t.b === L);
+  const hitsR = R !== null && (t.a === R || t.b === R);
+  if (endsOpen() && hitsL && hitsR && L !== R) {
+    const side = prompt("Kartu ini cocok di kedua ujung. Tempel di ujung mana? Ketik KIRI atau KANAN.", "KIRI");
+    if (!side) return;
+    snapshot();
+    applyPlay(t, side.trim().toUpperCase().startsWith("KANAN") ? "right" : "left");
+  } else if (endsOpen() && hitsL && !hitsR) {
+    snapshot(); applyPlay(t, "left");
+  } else if (endsOpen() && hitsR && !hitsL) {
+    snapshot(); applyPlay(t, "right");
+  } else {
+    snapshot(); applyPlay(t, null); // papan kosong atau satu ujung kosong
+  }
+  render();
+}
+function applyPlay(t, side) {
+  state.status[t.id] = "played";
+  const L = state.ends.left, R = state.ends.right;
+  if (!endsOpen()) { state.ends = { left: t.a, right: t.b }; return; }
+  if (side === "left") state.ends.left = otherSide(t, L);
+  else if (side === "right") state.ends.right = otherSide(t, R);
+  else if (L === null && R !== null) state.ends.left = otherSide(t, R);
+  else if (R === null && L !== null) state.ends.right = otherSide(t, L);
+  else state.ends = { left: t.a, right: t.b };
+}
+
+// ---------- Tombol ----------
+document.querySelectorAll("[data-pemain]").forEach(b => b.onclick = () => { snapshot(); state.players = +b.dataset.pemain; render(); });
+$("mode-saya").onclick = () => { mode = "mine"; $("mode-saya").classList.add("aktif"); $("mode-keluar").classList.remove("aktif"); };
+$("mode-keluar").onclick = () => { mode = "played"; $("mode-keluar").classList.add("aktif"); $("mode-saya").classList.remove("aktif"); };
+$("ujung-kiri").onchange = e => { snapshot(); state.ends.left = e.target.value === "" ? null : +e.target.value; render(); };
+$("ujung-kanan").onchange = e => { snapshot(); state.ends.right = e.target.value === "" ? null : +e.target.value; render(); };
+$("btn-urungkan").onclick = () => { const s = history.pop(); if (s) { state = JSON.parse(s); render(); } };
+$("btn-ronde").onclick = () => { if (confirm("Mulai ronde baru? Semua tanda kartu dan ujung papan akan dihapus.")) { snapshot(); const p = state.players; state = freshState(); state.players = p; history = []; render(); } };
+
+render();
+</script>
+</body>
+</html>
